@@ -1,0 +1,15 @@
+# Gemma 4 E4B at 280 image tokens (its largest budget within the gate).
+model:
+  pretrained_model_name_or_path: .cache/ckpt/e4b-cat  # finetune.model ... --image-tokens 280
+
+processor:
+  pretrained_model_name_or_path: .cache/ckpt/e4b-cat
+
+checkpoint:
+  checkpoint_dir: runs/sft/e4b
+
+step_scheduler:
+  local_batch_size: 8
+
+freeze_config:
+  freeze_modules: [{glob: "*embed_tokens_per_layer"}]  # the 5.6 GB per-layer embedding table

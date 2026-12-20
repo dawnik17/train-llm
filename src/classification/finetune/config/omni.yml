@@ -1,0 +1,30 @@
+# Nemotron 3 Nano Omni 30B-A3B at 896 image tokens (its largest budget within the gate), experts over 8 GPUs.
+model:
+  pretrained_model_name_or_path: .cache/ckpt/omni-cat  # finetune.model ... --image-tokens 896
+  backend:
+    _target_: nemo_automodel.components.models.common.BackendConfig
+    attn: sdpa
+    linear: torch
+    rms_norm: torch_fp32
+    rope_fusion: false
+    dispatcher: deepep
+    experts: torch_mm
+    enable_hf_state_dict_adapter: true
+
+processor:
+  pretrained_model_name_or_path: .cache/ckpt/omni-cat
+
+checkpoint:
+  checkpoint_dir: runs/sft/omni
+
+distributed:
+  ep_size: 8
+
+step_scheduler:
+  num_epochs: 3  # The Catalogue at 2e-5: 53.2% top-1 after 2 epochs, 53.5-53.7% after 3 (two seeds), 52.9% after 4
+
+optimizer:
+  lr: 2.0e-5  # The Catalogue, 2 epochs: 50.6% top-1 at 6e-6, 52.0% at 1e-5, 53.2% at 2e-5, 53.0% at 4e-5
+
+lr_scheduler:
+  lr_warmup_steps: 30

@@ -1,0 +1,15 @@
+# Gemma 4 on one 8-GPU node, from NeMo RL's E4B recipe; set policy.model_name for another size (31B needs more GPUs).
+# In the NeMo RL container:
+#   uv run examples/run_vlm_grpo.py --config <this file> policy.model_name=<SFT checkpoint>
+defaults:
+  - /opt/nemo-rl/examples/configs/recipes/vlm/vlm_grpo-gemma4-e4b-geo3k-1n8g-automodel.yaml
+  - catalogue.yaml
+
+policy:
+  max_total_sequence_length: 8192  # the recipe's 3072 is too short for long listings
+  generation:
+    vllm_cfg:
+      max_model_len: 8192
+
+checkpointing:
+  checkpoint_dir: /sadata/nikkothari/train-llm/runs/vlm_grpo/gemma4

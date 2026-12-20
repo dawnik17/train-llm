@@ -1,0 +1,9 @@
+# Omni for photo-heavy traffic, on top of omni.yml: train the vision projector and the last 4 vision blocks (0.1x lr).
+# Every micro-batch needs a photo: a rank without photos skips the trainable vision layers and deadlocks FSDP's gradient sync.
+freeze_config:
+  unfreeze_modules: [{path: vision_projector}, {glob: "vision_model.*blocks.2[89]"}, {glob: "vision_model.*blocks.3[01]"}]
+
+optimizer:
+  param_group_overrides:
+    - {pattern: '^score\.', lr_mult: 10, wd_mult: 0}
+    - {pattern: '^vision_model\.', lr_mult: 0.1}

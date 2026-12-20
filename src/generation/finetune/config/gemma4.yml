@@ -1,0 +1,9 @@
+# Gemma 4 31B.
+model:
+  pretrained_model_name_or_path: google/gemma-4-31B-it
+
+processor:
+  pretrained_model_name_or_path: google/gemma-4-31B-it
+
+checkpoint:
+  checkpoint_dir: runs/vlm_sft/gemma4

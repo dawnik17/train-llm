@@ -1,0 +1,12 @@
+# Gemma 3 4B, the production reference (256 image tokens), with transformers' Gemma3ForSequenceClassification.
+model:
+  pretrained_model_name_or_path: .cache/ckpt/gemma3-cat  # finetune.model <gemma-3-4b-it> ... --labels
+
+processor:
+  pretrained_model_name_or_path: .cache/ckpt/gemma3-cat
+
+checkpoint:
+  checkpoint_dir: runs/sft/gemma3
+
+step_scheduler:
+  local_batch_size: 8

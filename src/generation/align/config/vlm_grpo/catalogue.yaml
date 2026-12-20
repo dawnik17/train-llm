@@ -1,0 +1,39 @@
+# The product-catalogue task for NeMo RL's vision-language GRPO (examples/run_vlm_grpo.py), shared by every model:
+# each <model>.yaml layers it over the NeMo RL recipe maintained for that model. The train and validation files hold
+# one JSON object per line, the user turn and the answer the reward checks:
+#   {"messages": [{"role": "user", "content": [{"type": "image", "image": "/abs/path/to/photo.jpg"},
+#                                              {"type": "text", "text": "Product listing\nTitle: ..."}]},
+#                 {"role": "assistant", "content": "6172"}]}
+# No system turn: NeMo RL's VLM processor takes the first message as the prompt and the second as the answer, and the
+# instruction comes from prompt.txt. Image paths are absolute (NeMo RL runs from /opt/nemo-rl); a row without a photo
+# has only the text item.
+data:
+  _override_: true  # replaces the recipe's dataset (CLEVR, Geometry3K)
+  max_input_seq_length: ${policy.max_total_sequence_length}  # a longer prompt is kept out of the loss
+  shuffle: true
+  num_workers: 1
+  use_multiple_dataloader: false
+  train:
+    dataset_name: openai_format
+    data_path: /sadata/nikkothari/train-llm/data/catalogue/grpo/train.jsonl
+  validation:
+    dataset_name: openai_format
+    data_path: /sadata/nikkothari/train-llm/data/catalogue/grpo/val.jsonl
+  default:
+    use_preserving_dataset: true  # json.loads each line; datasets' Json type decodes an answer like "6172" to an int
+    processor: vlm_hf_data_processor
+    prompt_file: /sadata/nikkothari/train-llm/src/generation/align/config/vlm_grpo/prompt.txt
+    system_prompt_file: null
+    env_name: catalogue
+
+env:
+  catalogue:
+    num_workers: 8
+    reward_functions:  # the label inside <answer></answer>, and the <think>/<answer> format
+      - name: exact_alnum
+        weight: 0.8
+      - name: format
+        weight: 0.2
+
+logger:
+  wandb_enabled: false

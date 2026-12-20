@@ -1,0 +1,62 @@
+# Nemotron classifier on one H200 (adapted from wmt-gemma3-4b-classification/k8s/gemma3-cls.yaml).
+# The image is serve/Dockerfile: stock vLLM 0.32.0 plus the classification plugin; the flags are serve/serve.sh's.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nemotron-cls
+  namespace: req-733
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: nemotron-cls}
+  template:
+    metadata:
+      labels: {app: nemotron-cls}
+    spec:
+      containers:
+      - name: vllm
+        image: <registry>/classification-vllm:0.32.0
+        command: [vllm, serve, /sadata/nikkothari/train-llm/runs/release/nemotron-cls]  # a consolidated checkpoint
+        args:
+        - --host=0.0.0.0
+        - --port=8000
+        - --served-model-name=cls
+        - --trust-remote-code
+        - --max-model-len=8192
+        - '--limit-mm-per-prompt={"image":1,"video":0}'
+        - --disable-chunked-mm-input
+        - --api-server-count=4
+        - --no-enable-prefix-caching
+        - --mm-processor-cache-gb=0
+        env:
+        - {name: HF_HUB_OFFLINE, value: "1"}
+        - {name: OMP_NUM_THREADS, value: "4"}
+        ports:
+        - containerPort: 8000
+        readinessProbe:
+          httpGet: {path: /health, port: 8000}
+          periodSeconds: 5
+        resources:
+          requests: {cpu: "8", memory: 64Gi}
+          limits: {nvidia.com/gpu: 1}
+        volumeMounts:
+        - name: models
+          mountPath: /sadata/nikkothari/train-llm/runs
+          subPath: nikkothari/train-llm/runs
+          readOnly: true
+        - {name: shm, mountPath: /dev/shm}
+      volumes:
+      - name: models
+        persistentVolumeClaim: {claimName: req-733-nikkothari-sadata-pvc}
+      - name: shm
+        emptyDir: {medium: Memory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nemotron-cls
+  namespace: req-733
+spec:
+  selector: {app: nemotron-cls}
+  ports:
+  - port: 8000

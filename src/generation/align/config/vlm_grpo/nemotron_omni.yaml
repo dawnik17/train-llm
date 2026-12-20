@@ -1,0 +1,8 @@
+# Nemotron 3 Nano Omni 30B-A3B on one 8-GPU node. In the NeMo RL container:
+#   uv run examples/run_vlm_grpo.py --config <this file> policy.model_name=<SFT checkpoint>
+defaults:
+  - /opt/nemo-rl/examples/configs/recipes/vlm/vlm_grpo-nemotron-omni-30ba3b-clevr-1n8g-automodel-ep8.v2.yaml
+  - catalogue.yaml
+
+checkpointing:
+  checkpoint_dir: /sadata/nikkothari/train-llm/runs/vlm_grpo/nemotron_omni

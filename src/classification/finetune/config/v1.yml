@@ -1,0 +1,82 @@
+# Stage 2 recipe shared by every model; config/<model>.yml adds the model (run.py merges them).
+# Data: data.ClassificationDataset -> data.ClassificationCollator. Model: model.py. Loss: model.ClassificationLoss. Loop: trainer.py.
+step_scheduler:
+  global_batch_size: 256
+  local_batch_size: 4
+  num_epochs: 2
+  ckpt_every_steps: 1000
+  val_every_steps: 1000
+
+dist_env:
+  backend: nccl
+  timeout_minutes: 30
+
+seed: 42  # data order and RNG
+
+model:
+  _target_: nemo_automodel.NeMoAutoModelForImageTextToText.from_pretrained
+  torch_dtype: torch.bfloat16
+  trust_remote_code: true
+  attn_implementation: sdpa  # Gemma 4's 512-dim global heads exceed FlashAttention 2
+
+processor:
+  _target_: transformers.AutoProcessor.from_pretrained
+  trust_remote_code: true
+
+checkpoint:
+  enabled: true
+  model_save_format: safetensors
+  save_consolidated: true  # every save is a checkpoint vLLM serves as is
+
+distributed:
+  strategy: fsdp2
+  activation_checkpointing: true
+
+freeze_config:
+  freeze_vision_tower: true
+  freeze_audio_tower: true
+  freeze_language_model: false
+
+dataset:
+  _target_: classification.finetune.data.ClassificationDataset
+  files: data/catalogue/train.jsonl  # or {path: rows to sample, -1 for all}
+
+dataloader:
+  _target_: torchdata.stateful_dataloader.StatefulDataLoader
+  num_workers: 8
+  drop_last: true
+  collate_fn:
+    _target_: classification.finetune.data.ClassificationCollator.collate
+
+validation_dataset:
+  _target_: classification.finetune.data.ClassificationDataset
+  files: data/catalogue/val.jsonl
+
+validation_dataloader:
+  _target_: torchdata.stateful_dataloader.StatefulDataLoader
+  num_workers: 8
+  collate_fn:
+    _target_: classification.finetune.data.ClassificationCollator.collate
+
+loss_fn:
+  _target_: classification.finetune.trainer.ClassificationLoss
+  counts: data/catalogue/counts.json
+  labels: data/catalogue/labels.json
+  tau: 1.0
+  aux: 0.1
+
+optimizer:
+  _target_: transformer_engine.pytorch.optimizers.fused_adam.FusedAdam
+  lr: 1.0e-5
+  weight_decay: 0.01
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  adam_w_mode: true
+  master_weights: true  # bf16 weights would round away 1e-5 updates
+  master_weight_dtype: torch.float32
+  param_group_overrides:
+    - {pattern: '^score\.', lr_mult: 10, wd_mult: 0}
+
+lr_scheduler:
+  lr_decay_style: cosine
+  lr_warmup_steps: 100

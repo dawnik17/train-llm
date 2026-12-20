@@ -1,0 +1,15 @@
+# Nemotron 3.5 Bolt E4B (Gemma 4 E4B architecture) at 280 image tokens (its largest budget within the gate).
+model:
+  pretrained_model_name_or_path: .cache/ckpt/bolt-cat  # finetune.model ... --image-tokens 280
+
+processor:
+  pretrained_model_name_or_path: .cache/ckpt/bolt-cat
+
+checkpoint:
+  checkpoint_dir: runs/sft/bolt
+
+step_scheduler:
+  local_batch_size: 8
+
+freeze_config:
+  freeze_modules: [{glob: "*embed_tokens_per_layer"}]

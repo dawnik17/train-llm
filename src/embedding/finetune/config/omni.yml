@@ -1,0 +1,30 @@
+# Nemotron 3 Nano Omni 30B-A3B at 896 image tokens, without a head (python -m embedding.finetune.model),
+# experts over 8 GPUs.
+model:
+  pretrained_model_name_or_path: .cache/ckpt/omni-embed
+  backend:
+    _target_: nemo_automodel.components.models.common.BackendConfig
+    attn: sdpa
+    linear: torch
+    rms_norm: torch_fp32
+    rope_fusion: false
+    dispatcher: deepep
+    experts: torch_mm
+    enable_hf_state_dict_adapter: true
+
+processor:
+  pretrained_model_name_or_path: .cache/ckpt/omni-embed
+
+checkpoint:
+  checkpoint_dir: runs/embed/omni
+
+distributed:
+  ep_size: 8
+
+step_scheduler:  # the most pairs that fit at the worst case: 64 per GPU, ~122 GiB of 140 on photo-photo with
+  local_batch_size: 64  # every photo 768 px, the RADIO blocks checkpointed (model.py)
+  global_batch_size: 512  # 64 x 8 GPUs, no accumulation: 512 in-batch negatives
+  ckpt_every_steps: 485  # ~250K pairs
+
+dataset:
+  block: 512

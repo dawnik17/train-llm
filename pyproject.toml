@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "classification"
+version = "0.1.0"
+description = "Multimodal LLMs as single-pass image + text classifiers: NeMo AutoModel training, vLLM pooling serving"
+requires-python = ">=3.10"
+dependencies = ["datasets", "datasketch", "imagehash", "pillow", "requests"]
+
+[project.optional-dependencies]
+train = ["nemo-automodel==0.7.0"]  # or run inside nvcr.io/nvidia/nemo-automodel:26.10.00
+serve = ["vllm==0.32.0"]           # or run inside vllm/vllm-openai:v0.32.0 (src/classification/serve/Dockerfile)
+
+[project.entry-points."nemo_automodel.architectures"]
+Gemma3ForSequenceClassification = "classification.finetune.model:Gemma3ForSequenceClassification"
+Gemma4ForSequenceClassification = "classification.finetune.model:Gemma4ForSequenceClassification"
+NemotronOmniForSequenceClassification = "classification.finetune.model:NemotronOmniForSequenceClassification"
+Gemma4ForEmbedding = "embedding.finetune.model:Gemma4ForEmbedding"
+NemotronOmniForEmbedding = "embedding.finetune.model:NemotronOmniForEmbedding"
+
+[project.entry-points."vllm.general_plugins"]
+classification = "classification.serve.plugin:register"
+
+[tool.setuptools.packages.find]
+where = ["src"]

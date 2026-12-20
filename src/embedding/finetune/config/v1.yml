@@ -1,0 +1,77 @@
+# Stage 1 recipe shared by every backbone; config/<model>.yml adds the backbone (run.py merges them).
+# Data: data.PairDataset -> data.PairCollator. Model: <Model>ForEmbedding. Loss: model.EmbeddingLoss. Loop: trainer.py.
+step_scheduler:
+  global_batch_size: 512  # pairs per optimizer step
+  local_batch_size: 8  # pairs per GPU per micro-batch (twice as many prompts)
+  num_epochs: 1
+  ckpt_every_steps: 500  # ~256K pairs
+  val_every_steps: 1000000
+
+dist_env:
+  backend: nccl
+  timeout_minutes: 30
+
+seed: 42
+
+model:
+  _target_: nemo_automodel.NeMoAutoModelForImageTextToText.from_pretrained
+  torch_dtype: torch.bfloat16
+  trust_remote_code: true
+  attn_implementation: sdpa
+
+processor:
+  _target_: transformers.AutoProcessor.from_pretrained
+  trust_remote_code: true
+
+checkpoint:
+  enabled: true
+  model_save_format: safetensors
+  save_consolidated: true
+
+distributed:
+  strategy: fsdp2
+  activation_checkpointing: true
+
+freeze_config:
+  freeze_vision_tower: false  # every task has a photo on the left, so every GPU's micro-batch trains the vision layers
+  freeze_audio_tower: true
+  freeze_language_model: false
+
+dataset:
+  _target_: embedding.finetune.data.PairDataset
+  block: 1024  # a multiple of local_batch_size x GPUs
+  files:  # embedding/data/sources.yml
+    data/embedding/amazon2023/photo-listing.jsonl: 400000
+    data/embedding/amazon2023/product-category.jsonl: 350000
+    data/embedding/amazon2023/photo-photo.jsonl: 150000
+    data/embedding/abo/photo-photo.jsonl: 60000
+    data/embedding/abo/product-category.jsonl: 40000
+
+dataloader:
+  _target_: torchdata.stateful_dataloader.StatefulDataLoader
+  num_workers: 8
+  drop_last: true
+  shuffle: false  # PairDataset orders rows in single-task blocks
+  collate_fn:
+    _target_: embedding.finetune.data.PairCollator.collate
+    max_tokens: 512  # per text; bounds every prompt, and with it a micro-batch's worst-case memory
+
+loss_fn:
+  _target_: embedding.finetune.trainer.EmbeddingLoss
+  temperature: 0.02
+
+optimizer:
+  _target_: transformer_engine.pytorch.optimizers.fused_adam.FusedAdam
+  lr: 2.0e-5
+  weight_decay: 0.01
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  adam_w_mode: true
+  master_weights: true
+  master_weight_dtype: torch.float32
+  param_group_overrides:  # vision encoder and projector: Bolt's vision_tower/embed_vision, Omni's vision_model/projector
+    - {pattern: '^(model\.)?(vision_tower|embed_vision|vision_model|vision_projector)\.', lr_mult: 0.1}
+
+lr_scheduler:
+  lr_decay_style: cosine
+  lr_warmup_steps: 100

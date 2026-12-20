@@ -1,0 +1,20 @@
+# Nemotron 3.5 Bolt E4B at 280 image tokens, without a head (python -m embedding.finetune.model).
+model:
+  pretrained_model_name_or_path: .cache/ckpt/bolt-embed
+
+processor:
+  pretrained_model_name_or_path: .cache/ckpt/bolt-embed
+
+checkpoint:
+  checkpoint_dir: runs/embed/bolt
+
+step_scheduler:  # the pilot: 104 per GPU, the most that fit when both sides shared one padded pass (~125 GiB of
+  local_batch_size: 104  # 140); with a pass per side the worst case takes ~92 GiB, even on 4 GPUs
+  global_batch_size: 832  # 104 x 8 GPUs, no accumulation: 832 in-batch negatives
+  ckpt_every_steps: 300  # ~250K pairs
+
+dataset:
+  block: 832
+
+freeze_config:
+  freeze_modules: [{glob: "*embed_tokens_per_layer"}]  # the 5.6 GB per-layer embedding table
