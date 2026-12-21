@@ -65,7 +65,7 @@ class VLChatFineTuneDataset(Dataset):
                     if item["type"] == "image":
                         item["image"] = Image.open(item["image_path"]).convert("RGB")
                         del item["image_path"]
-                        
+
         return {"conversation": row["messages"]}
 
 
@@ -115,7 +115,7 @@ class VLChatCollator:
         )
         batch = {k: self.tensor(v) for k, v in batch.items()}
 
-        # AutoModel's VLM loss doesn't shift (it scores the logits at t against labels[:, t]), 
+        # AutoModel's VLM loss doesn't shift (it scores the logits at t against labels[:, t]),
         # so shift here: the target at t is the token at t + 1, and the last position has none
         batch["labels"] = F.pad(
             self.labels(batch["input_ids"])[:, 1:], (0, 1), value=-100

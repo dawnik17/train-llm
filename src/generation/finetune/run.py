@@ -17,7 +17,9 @@ CONFIG = Path(__file__).parent / "config"
 
 def merge(a, b):
     for k, v in b.items():
-        a[k] = merge(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
+        a[k] = (
+            merge(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
+        )
     return a
 
 
@@ -25,7 +27,14 @@ def config(experiments, overrides):
     """config/v1.yml, then each experiment in order (later keys win), then the --key value overrides."""
     cfg = {}
     for name in ["v1", *experiments]:
-        merge(cfg, yaml.safe_load(open(name if name.endswith((".yml", ".yaml")) else CONFIG / f"{name}.yml")))
+        merge(
+            cfg,
+            yaml.safe_load(
+                open(
+                    name if name.endswith((".yml", ".yaml")) else CONFIG / f"{name}.yml"
+                )
+            ),
+        )
     cfg = ConfigNode(cfg)
     args = iter(overrides)
     for arg in args:  # --key value or --key=value

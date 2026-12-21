@@ -1,0 +1,20 @@
+# The Omni reranker: the base Nemotron 3 Nano Omni tuned on choice rows (rerank/data.py --train) from the best Omni
+# classifier's top 16. generation/finetune trains it: --experiment omni src/classification/rerank/config/omni.yml
+model:
+  pretrained_model_name_or_path: /sadata/nikkothari/walmart/defect-detection-full/.cache/nim/ngc/hub/models--nim--nvidia--nemotron-3-nano-omni-30b-a3b-reasoning/snapshots/hf-a5fba9e_nim_bf16
+
+processor:
+  pretrained_model_name_or_path: /sadata/nikkothari/walmart/defect-detection-full/.cache/nim/ngc/hub/models--nim--nvidia--nemotron-3-nano-omni-30b-a3b-reasoning/snapshots/hf-a5fba9e_nim_bf16
+
+checkpoint:
+  checkpoint_dir: runs/rerank/omni
+
+step_scheduler:
+  ckpt_every_steps: 142  # an epoch of 36,562 rows
+  val_every_steps: 142
+
+dataset:
+  files: data/rerank/omni-train-k16-sft.jsonl
+
+validation_dataset:
+  files: data/rerank/omni-val-k16-sft.jsonl

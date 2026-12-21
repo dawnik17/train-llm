@@ -40,9 +40,7 @@ from transformers.modeling_outputs import SequenceClassifierOutput
 
 def for_sequence_classification(base):
     class Classifier(base):
-        @functools.wraps(
-            base.__init__
-        )  # AutoModel routes constructor arguments by this signature
+        @functools.wraps(base.__init__)
         def __init__(self, config, *args, **kwargs):
             super().__init__(config, *args, **kwargs)
             self.score = nn.Linear(
@@ -57,9 +55,7 @@ def for_sequence_classification(base):
                 logits_to_keep=1,
                 **kwargs,
             )
-            last = attention_mask.cumsum(-1).argmax(
-                -1
-            )  # the last real token, with left or right padding
+            last = attention_mask.cumsum(-1).argmax(-1)
             hidden = get_final_hidden_states(out)[torch.arange(len(last)), last]
             return SequenceClassifierOutput(logits=self.score(hidden))
 
@@ -69,7 +65,7 @@ def for_sequence_classification(base):
     return Classifier
 
 
-# NeMo AutoModel doesn;t have a Gemma 3 implementation of its own, and 
+# NeMo AutoModel doesn;t have a Gemma 3 implementation of its own, and
 # transformers already ships this classifier. forward only adds
 class Gemma3ForSequenceClassification(transformers.Gemma3ForSequenceClassification):
     def forward(self, *args, logits_to_keep=None, **kwargs):
@@ -113,7 +109,7 @@ def head_from_names(src, weight_map, labels):
 
     with safe_open(src / weight_map[key], "pt") as f:
         emb = f.get_tensor(key).float()
-    
+
     # Tokenize the labels
     tok = AutoTokenizer.from_pretrained(src, trust_remote_code=True)
     rows = torch.stack(
@@ -181,7 +177,7 @@ def set_image_budget(src, dst, cfg, tokens):
         cfg["vision_config"]["args"].update(patches)
         name = "preprocessor_config.json"
         p = json.loads((src / name).read_text()) | patches
-        
+
     write_json(dst / name, p)
 
 

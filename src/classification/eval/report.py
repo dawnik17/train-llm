@@ -21,7 +21,9 @@ LENGTHS = [0, 100, 300, 1000, math.inf]  # listing tokens, estimated as characte
 
 def text(row):
     """The user turn's text: the listing."""
-    return "\n".join(x["text"] for x in row["messages"][-1]["content"] if x["type"] == "text")
+    return "\n".join(
+        x["text"] for x in row["messages"][-1]["content"] if x["type"] == "text"
+    )
 
 
 def metrics(z, y, counts, paths):

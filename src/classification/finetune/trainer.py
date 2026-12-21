@@ -14,14 +14,6 @@ class ClassificationTrainer(FinetuneRecipeForVLM):
 
 
 class ClassificationLoss(nn.Module):
-    """
-    Logit-adjusted cross-entropy (Menon et al., 2021) in fp32, plus cross-entropy on coarser taxonomy levels,
-    whose probabilities are sums of leaf probabilities.
-
-    counts: JSON list of training examples per class; tau * log(prior) is added to the logits (tau=0: plain CE).
-    labels: labels.json (" > " paths), for the coarse levels at `depths`, weighted by `aux`.
-    """
-
     def __init__(self, counts=None, tau=1.0, labels=None, depths=(1, 2), aux=0.1):
         super().__init__()
         prior = (

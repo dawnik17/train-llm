@@ -24,9 +24,17 @@ from transformers import ProcessorMixin
 def images(messages, item):
     """The messages with each {"type": "image", "image_path"} content item replaced by item(image_path)."""
     return [
-        {**m, "content": [item(x["image_path"]) if x["type"] == "image" else x for x in m["content"]]}
-        if isinstance(m["content"], list)
-        else m
+        (
+            {
+                **m,
+                "content": [
+                    item(x["image_path"]) if x["type"] == "image" else x
+                    for x in m["content"]
+                ],
+            }
+            if isinstance(m["content"], list)
+            else m
+        )
         for m in messages
     ]
 
