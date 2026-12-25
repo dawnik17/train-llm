@@ -23,14 +23,12 @@ from transformers.modeling_outputs import SequenceClassifierOutput
 
 def for_embedding(base):
     class Embedder(base):
-        @functools.wraps(
-            base.__init__
-        )  # AutoModel routes constructor arguments by this signature
+        # AutoModel routes constructor arguments by this signature
+        @functools.wraps(base.__init__)  
         def __init__(self, config, *args, **kwargs):
             super().__init__(config, *args, **kwargs)
-            if hasattr(
-                self, "vision_model"
-            ):  # Omni's RADIO blocks (an nn.Sequential) escape AutoModel's checkpointing
+            # Omni's RADIO blocks (an nn.Sequential) escape AutoModel's checkpointing
+            if hasattr(self, "vision_model"):  
                 self.vision_model.radio_model.model.grad_checkpointing = True
 
         def forward(self, attention_mask, logits_to_keep=1, **kwargs):

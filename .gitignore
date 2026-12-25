@@ -224,6 +224,6 @@ __marimo__/
 
 # experiment outputs
 runs/
-/data/
+data/
 src/classification/align/
 recipes/

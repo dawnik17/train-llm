@@ -3,6 +3,7 @@ The SeuenceClassifier class, and its starting checkpoint.
 
 1. Model: a stock AutoModel VLM (Gemma 4, Nemotron Omni; Gemma 3 is transformers' own class) plus a `score` head
    [classes, hidden] on the last real token's final hidden state: model(**batch).logits is [batch, classes].
+   With cosine_scale in the config, a cosine head: scale x cos(hidden state, class row).
    Registered with AutoModel through pyproject entry points, by the architecture names the checkpoint carries.
 
 2. Checkpoint: symlinked base weights plus score.safetensors, the head initialized from the class names; AutoModel
@@ -11,6 +12,7 @@ The SeuenceClassifier class, and its starting checkpoint.
 python -m classification.finetune.model <base dir> <new dir> --labels labels.json [--image-tokens N]
 python -m classification.finetune.model <base dir> <new dir> --num-labels 7000 --image-tokens 280  # random head
 python -m classification.finetune.model <Stage 1 dir> <new dir> --labels labels.json --head-from-model  # from Stage 1
+python -m classification.finetune.model <Stage 1 dir> <new dir> --labels labels.json --head-from-model --cosine-scale 50
 """
 
 import argparse
@@ -38,13 +40,29 @@ from transformers import AutoTokenizer
 from transformers.modeling_outputs import SequenceClassifierOutput
 
 
+class CosineLinear(nn.Linear):
+    """The cosine head (config cosine_scale): scale x cos(hidden state, class row), in fp32."""
+
+    def __init__(self, hidden, classes, scale):
+        super().__init__(hidden, classes, bias=False)
+        self.scale = scale
+
+    def forward(self, hidden):
+        return self.scale * F.linear(
+            F.normalize(hidden.float(), dim=-1), F.normalize(self.weight.float(), dim=-1)
+        )
+
+
 def for_sequence_classification(base):
     class Classifier(base):
         @functools.wraps(base.__init__)
         def __init__(self, config, *args, **kwargs):
             super().__init__(config, *args, **kwargs)
-            self.score = nn.Linear(
-                config.get_text_config().hidden_size, config.num_labels, bias=False
+            hidden, scale = config.get_text_config().hidden_size, getattr(config, "cosine_scale", None)
+            self.score = (
+                CosineLinear(hidden, config.num_labels, scale)
+                if scale
+                else nn.Linear(hidden, config.num_labels, bias=False)
             )
 
         def forward(self, attention_mask, logits_to_keep=1, **kwargs):
@@ -185,12 +203,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("src", type=Path)
     ap.add_argument("dst", type=Path)
-    ap.add_argument(
+    head = ap.add_mutually_exclusive_group(required=True)
+    head.add_argument(
         "--labels",
         type=Path,
         help="JSON list of class names; the index is the class id",
     )
-    ap.add_argument(
+    head.add_argument(
         "--num-labels", type=int, help="a random head with this many classes instead"
     )
     ap.add_argument(
@@ -200,6 +219,11 @@ def main():
         "--head-from-model",
         action="store_true",
         help="head rows from the source model's class-name embeddings",
+    )
+    ap.add_argument(
+        "--cosine-scale",
+        type=float,
+        help="a cosine head: the logits are this x cos (1 / Stage 1's temperature: 50)",
     )
     a = ap.parse_args()
 
@@ -240,6 +264,8 @@ def main():
         arch, arch.replace("ForEmbedding", "ForSequenceClassification")
     )
     cfg.update(architectures=[classifier], id2label=dict(enumerate(labels)))
+    if a.cosine_scale:
+        cfg["cosine_scale"] = a.cosine_scale
     if a.image_tokens:
         set_image_budget(src, dst, cfg, a.image_tokens)
     write_json(dst / "config.json", cfg)
