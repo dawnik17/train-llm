@@ -1,0 +1,7 @@
+# Every file in finetune/config/v1.yml's dataset.files, and the instruction its left side gets
+data/stage1/photo-listing.jsonl:
+  instruction: Given a product photo, retrieve the product's listing.
+data/stage1/product-category.jsonl:
+  instruction: Given a product, retrieve its catalog category.
+data/stage1/photo-photo.jsonl:
+  instruction: Given a product photo, retrieve another photo of the same product.
